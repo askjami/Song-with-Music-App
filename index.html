@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Voice App with Drums Loop Upload</title>
+<style>
+  body {
+    font-family: "Poppins", sans-serif;
+    background: linear-gradient(135deg, #1e1f29, #2a2b38);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    margin: 0;
+  }
+  .container {
+    background: #2f3042;
+    padding: 30px 40px;
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+    text-align: center;
+    width: 320px;
+  }
+  h1 {
+    margin-bottom: 20px;
+    font-size: 1.4rem;
+  }
+  input[type="file"] {
+    display: none;
+  }
+  label {
+    background: #5c6bc0;
+    padding: 10px 20px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: 0.3s;
+    display: inline-block;
+    margin: 8px 0;
+  }
+  label:hover {
+    background: #7986cb;
+  }
+  button {
+    background: #26a69a;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    color: white;
+    font-size: 0.95rem;
+    cursor: pointer;
+    margin-top: 15px;
+    transition: 0.3s;
+  }
+  button:hover {
+    background: #2bbbad;
+  }
+  .song-name {
+    margin-top: 10px;
+    font-size: 0.9rem;
+    color: #ddd;
+    min-height: 20px;
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <h1>Upload Your Song & Drum Loop</h1>
+
+    <!-- Upload song -->
+    <input type="file" id="songInput" accept="audio/*" />
+    <label for="songInput">Choose a Song</label>
+    <p class="song-name" id="songName"></p>
+
+    <!-- Upload drum loop -->
+    <input type="file" id="drumInput" accept="audio/*" />
+    <label for="drumInput">Choose a Drum Loop</label>
+    <p class="song-name" id="drumName"></p>
+
+    <button id="mixButton">Mix & Play Both</button>
+  </div>
+
+  <script>
+    const songInput = document.getElementById('songInput');
+    const drumInput = document.getElementById('drumInput');
+    const songName = document.getElementById('songName');
+    const drumName = document.getElementById('drumName');
+    const mixButton = document.getElementById('mixButton');
+
+    let audioContext;
+    let mainSource;
+    let drumSource;
+    let uploadedSongBuffer = null;
+    let uploadedDrumBuffer = null;
+
+    // Show selected filenames
+    songInput.addEventListener('change', () => {
+      if (songInput.files.length > 0) {
+        songName.textContent = `🎶 ${songInput.files[0].name}`;
+      } else {
+        songName.textContent = '';
+      }
+    });
+
+    drumInput.addEventListener('change', () => {
+      if (drumInput.files.length > 0) {
+        drumName.textContent = `🥁 ${drumInput.files[0].name}`;
+      } else {
+        drumName.textContent = '';
+      }
+    });
+
+    async function decodeAudioFile(file) {
+      const arrayBuffer = await file.arrayBuffer();
+      return await audioContext.decodeAudioData(arrayBuffer);
+    }
+
+    mixButton.addEventListener('click', async () => {
+      if (songInput.files.length === 0) {
+        alert('Please upload a song file.');
+        return;
+      }
+      if (drumInput.files.length === 0) {
+        alert('Please upload a drum loop file.');
+        return;
+      }
+
+      // Close old context if exists
+      if (audioContext) {
+        audioContext.close();
+      }
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+      // Decode uploaded files
+      uploadedSongBuffer = await decodeAudioFile(songInput.files[0]);
+      uploadedDrumBuffer = await decodeAudioFile(drumInput.files[0]);
+
+      // Stop any previous sources
+      if (mainSource) mainSource.stop();
+      if (drumSource) drumSource.stop();
+
+      // Create sources
+      mainSource = audioContext.createBufferSource();
+      mainSource.buffer = uploadedSongBuffer;
+      mainSource.connect(audioContext.destination);
+
+      drumSource = audioContext.createBufferSource();
+      drumSource.buffer = uploadedDrumBuffer;
+      drumSource.loop = true; // loop drum loop
+      const drumGain = audioContext.createGain();
+      drumGain.gain.value = 0.5; // adjust drum volume here
+      drumSource.connect(drumGain).connect(audioContext.destination);
+
+      // Start playback simultaneously
+      mainSource.start();
+      drumSource.start();
+
+      // Stop drums when main song ends
+      mainSource.onended = () => {
+        if (drumSource) {
+          drumSource.stop();
+        }
+      };
+    });
+  </script>
+</body>
+</html>
